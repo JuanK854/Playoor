@@ -2,13 +2,14 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:playoor/bloc/audio_bloc.dart';
 import 'package:playoor/bloc/player_bloc.dart';
 import 'package:playoor/bloc/player_event.dart';
 import 'package:playoor/bloc/player_state.dart';
 import 'package:playoor/widgets/progress_slider.dart';
 import 'package:playoor/widgets/swiper.dart';
 import 'package:playoor/widgets/audio_setting_sheet.dart';
-import '../model/audio_item.dart';
+import 'package:playoor/model/audio_item.dart';
 import 'artist.dart';
 import 'botonera.dart';
 
@@ -20,31 +21,31 @@ class Player extends StatefulWidget {
 }
 
 class _PlayerState extends State<Player> {
-  final List<AudioItem> audioList = [
-    AudioItem("thegrefg.mp3", "Victory", "The Grefg", "assets/thegrefg.jpg"),
-    AudioItem("gigachad.mp3", "GigaChad", "Mayelo", "assets/ismamado.png"),
-    AudioItem("seventh.mp3", "Tite", "War Y Donga", "assets/spiderman.jfif"),
-    AudioItem(
-      "coral_chorus.mp3",
-      "Choral chorus",
-      "Fortnite",
-      "assets/coral_chorus.jpg",
-    ),
-    AudioItem("bbshark.mp3", "Baby Shark", "Megadeth", "assets/bbshark.jpg"),
-    AudioItem(
-      "perrochino.mp3",
-      "Montañas de oro y plata",
-      "Chinese Dog",
-      "assets/chinesedog.gif",
-    ),
-    AudioItem(
-      "mamberroi.mp3",
-      "In my feelings",
-      "Mamberroi",
-      "assets/mamberroi.png",
-    ),
-    AudioItem("repo.mp3", "Ascension", "Peak", "assets/repo.jpg"),
-  ];
+  // final List<AudioItem> audioList = [
+  //   AudioItem(assetPath: "thegrefg.mp3", title: "Victory", artist: "The Grefg", imagePath: "assets/thegrefg.jpg"),
+  //   AudioItem(assetPath: "gigachad.mp3", title: "GigaChad", artist: "Mayelo", imagePath: "assets/ismamado.png"),
+  //   AudioItem(assetPath: "seventh.mp3", title: "Tite", artist: "War Y Donga", imagePath: "assets/spiderman.jfif"),
+  //   AudioItem(
+  //     assetPath: "coral_chorus.mp3",
+  //     title: "Choral chorus",
+  //     artist: "Fortnite",
+  //     imagePath: "assets/coral_chorus.jpg",
+  //   ),
+  //   AudioItem(assetPath: "bbshark.mp3", title: "Baby Shark", artist: "Megadeth", imagePath: "assets/bbshark.jpg"),
+  //   AudioItem(
+  //     assetPath: "perrochino.mp3",
+  //     title: "Montañas de oro y plata",
+  //     artist: "Chinese Dog",
+  //     imagePath: "assets/chinesedog.gif",
+  //   ),
+  //   AudioItem(
+  //     assetPath: "mamberroi.mp3",
+  //     title: "In my feelings",
+  //     artist: "Mamberroi",
+  //     imagePath: "assets/mamberroi.png",
+  //   ),
+  //   AudioItem(assetPath: "repo.mp3", title: "Ascension", artist: "Peak", imagePath: "assets/repo.jpg"),
+  // ];
 
   PageController? pageController;
 
@@ -52,12 +53,7 @@ class _PlayerState extends State<Player> {
   void initState() {
     super.initState();
     pageController = PageController(viewportFraction: .8);
-    context.read<PlayerBloc>().add(
-      InitializePlayer(
-        audioList: audioList,
-        initialColor: const Color(0xffda1cd2),
-      ),
-    );
+    context.read<AudioBloc>().add(ReadAudio());
   }
 
   @override
@@ -75,119 +71,158 @@ class _PlayerState extends State<Player> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<PlayerBloc, BlocPlayerState>(
-      listener: (context, state) {
-        if (state is PlayerLoaded && state.shouldAnimateSwiper) {
-          _animateToPage(state.currentIndex);
+    return BlocConsumer<AudioBloc, AudioState>(
+      listener: (context, audioState) {
+        if (audioState is AudioLoaded && audioState.audios != null && audioState.audios!.isNotEmpty) {
+          final playerState = context.read<PlayerBloc>().state;
+          if (playerState is! PlayerLoaded) {
+            context.read<PlayerBloc>().add(
+              InitializePlayer(
+                audioList: audioState.audios!,
+                initialColor: const Color(0xffda1cd2),
+              ),
+            );
+          }
         }
       },
-      builder: (context, state) {
-        if (state is! PlayerLoaded) {
+      builder: (context, audioState) {
+        if (audioState is AudioLoading || audioState is AudioInitial) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
         }
 
-        return Scaffold(
-          drawer: _buildDrawer(state),
-          appBar: AppBar(
-            backgroundColor: const Color(0xff21176e),
-            elevation: 0,
-            leading: Builder(
-              builder: (context) => IconButton(
-                icon: const Icon(Icons.menu, color: Colors.white),
-                onPressed: () => Scaffold.of(context).openDrawer(),
-              ),
+        if (audioState is AudioError) {
+          return Scaffold(
+            body: Center(
+              child: Text(audioState.message ?? 'Error'),
             ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.settings, color: Colors.white),
-                onPressed: () => _showSettingsSheet(context, state),
-              ),
-            ],
-          ),
-          body: SafeArea(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final maxH = constraints.maxHeight;
-                return SingleChildScrollView(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: maxH),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        SizedBox(
-                          height: maxH * 0.40,
-                          child: Swiper(
-                            pageController: pageController!,
-                            audioList: state.audioList,
-                            currentIndex: state.currentIndex,
-                            onpageChange: (index) {
-                              context.read<PlayerBloc>().add(
-                                ChangeAudioIndex(index),
-                              );
-                            },
-                            color: state.wormColor,
-                          ),
-                        ),
+          );
+        }
 
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 8.0,
-                            horizontal: 16.0,
-                          ),
-                          child: Artist(
-                            artist: state.currentAudio.artist,
-                            name: state.currentAudio.title,
-                          ),
-                        ),
+        if (audioState is AudioLoaded && (audioState.audios == null || audioState.audios!.isEmpty)) {
+          return const Scaffold(
+            body: Center(
+              child: Text('No hay canciones'),
+            ),
+          );
+        }
 
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8.0),
-                          child: ProgressSlider(
-                            position: state.position,
-                            duration: state.duration,
-                            seek: (position) {
-                              context.read<PlayerBloc>().add(
-                                SeekAudio(position),
-                              );
-                            },
-                            color: state.wormColor,
-                          ),
-                        ),
+        return BlocConsumer<PlayerBloc, BlocPlayerState>(
+          listener: (context, state) {
+            if (state is PlayerLoaded && state.shouldAnimateSwiper) {
+              _animateToPage(state.currentIndex);
+            }
+          },
+          builder: (context, state) {
+            if (state is! PlayerLoaded) {
+              return const Scaffold(
+                body: Center(child: CircularProgressIndicator()),
+              );
+            }
 
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 16.0),
-                          child: Botonera(
-                            play: () {
-                              context.read<PlayerBloc>().add(
-                                const PlayPauseAudio(),
-                              );
-                            },
-                            next: () {
-                              context.read<PlayerBloc>().add(const NextAudio());
-                              _animateToPage(state.currentIndex + 1);
-                            },
-                            previous: () {
-                              context.read<PlayerBloc>().add(
-                                const PreviousAudio(),
-                              );
-                              _animateToPage(state.currentIndex - 1);
-                            },
-                            playing: state.isPlaying,
-                            position: state.position,
-                            duration: state.duration,
-                            progressPorcent: state.progressPercent,
-                            color: state.wormColor,
-                          ),
-                        ),
-                      ],
-                    ),
+            return Scaffold(
+              drawer: _buildDrawer(state),
+              appBar: AppBar(
+                backgroundColor: const Color(0xff21176e),
+                elevation: 0,
+                leading: Builder(
+                  builder: (context) => IconButton(
+                    icon: const Icon(Icons.menu, color: Colors.white),
+                    onPressed: () => Scaffold.of(context).openDrawer(),
                   ),
-                );
-              },
-            ),
-          ),
+                ),
+                actions: [
+                  IconButton(
+                    icon: const Icon(Icons.settings, color: Colors.white),
+                    onPressed: () => _showSettingsSheet(context, state),
+                  ),
+                ],
+              ),
+              body: SafeArea(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final maxH = constraints.maxHeight;
+                    return SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: maxH),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            SizedBox(
+                              height: maxH * 0.40,
+                              child: Swiper(
+                                pageController: pageController!,
+                                audioList: state.audioList,
+                                currentIndex: state.currentIndex,
+                                onpageChange: (index) {
+                                  context.read<PlayerBloc>().add(
+                                    ChangeAudioIndex(index),
+                                  );
+                                },
+                                color: state.wormColor,
+                              ),
+                            ),
+
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 8.0,
+                                horizontal: 16.0,
+                              ),
+                              child: Artist(
+                                artist: state.currentAudio.artist!,
+                                name: state.currentAudio.title!,
+                              ),
+                            ),
+
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8.0),
+                              child: ProgressSlider(
+                                position: state.position,
+                                duration: state.duration,
+                                seek: (position) {
+                                  context.read<PlayerBloc>().add(
+                                    SeekAudio(position),
+                                  );
+                                },
+                                color: state.wormColor,
+                              ),
+                            ),
+
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 16.0),
+                              child: Botonera(
+                                play: () {
+                                  context.read<PlayerBloc>().add(
+                                    const PlayPauseAudio(),
+                                  );
+                                },
+                                next: () {
+                                  context.read<PlayerBloc>().add(const NextAudio());
+                                  _animateToPage(state.currentIndex + 1);
+                                },
+                                previous: () {
+                                  context.read<PlayerBloc>().add(
+                                    const PreviousAudio(),
+                                  );
+                                  _animateToPage(state.currentIndex - 1);
+                                },
+                                playing: state.isPlaying,
+                                position: state.position,
+                                duration: state.duration,
+                                progressPorcent: state.progressPercent,
+                                color: state.wormColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            );
+          },
         );
       },
     );
@@ -244,7 +279,7 @@ class _PlayerState extends State<Player> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  state.currentAudio.title,
+                  state.currentAudio.title!,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16,
@@ -257,7 +292,7 @@ class _PlayerState extends State<Player> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  state.currentAudio.artist,
+                  state.currentAudio.artist!,
                   style: const TextStyle(
                     color: Colors.white60,
                     fontSize: 14,
@@ -286,7 +321,7 @@ class _PlayerState extends State<Player> {
             _drawerItem(
               state.isPlaying ? "Pausar" : "Reproducir",
               state.isPlaying ? Icons.pause : Icons.play_arrow,
-              () {
+                  () {
                 context.read<PlayerBloc>().add(const PlayPauseAudio());
               },
             ),
@@ -354,9 +389,12 @@ class _PlayerState extends State<Player> {
   }
 
   void _animateToPage(int index) {
-    final adjustedIndex = index % audioList.length;
+    final audioState = context.read<AudioBloc>().state;
+    if (audioState is! AudioLoaded || audioState.audios == null) return;
+
+    final adjustedIndex = index % audioState.audios!.length;
     pageController?.animateToPage(
-      adjustedIndex < 0 ? audioList.length - 1 : adjustedIndex,
+      adjustedIndex < 0 ? audioState.audios!.length - 1 : adjustedIndex,
       duration: const Duration(milliseconds: 500),
       curve: Curves.easeInOut,
     );
