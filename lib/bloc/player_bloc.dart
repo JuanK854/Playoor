@@ -49,9 +49,9 @@ class PlayerBloc extends Bloc<PlayerEvent, BlocPlayerState> {
   }
 
   Future<void> _onInitializePlayer(
-    InitializePlayer event,
-    Emitter<BlocPlayerState> emit,
-  ) async {
+      InitializePlayer event,
+      Emitter<BlocPlayerState> emit,
+      ) async {
     final initialState = PlayerLoaded(
       audioList: event.audioList,
       currentIndex: 0,
@@ -65,9 +65,9 @@ class PlayerBloc extends Bloc<PlayerEvent, BlocPlayerState> {
   }
 
   Future<void> _onLoadAudio(
-    LoadAudio event,
-    Emitter<BlocPlayerState> emit,
-  ) async {
+      LoadAudio event,
+      Emitter<BlocPlayerState> emit,
+      ) async {
     if (state is PlayerLoaded) {
       final currentState = state as PlayerLoaded;
       emit(currentState.copyWith(isLoading: true));
@@ -82,9 +82,9 @@ class PlayerBloc extends Bloc<PlayerEvent, BlocPlayerState> {
   }
 
   Future<void> _onPlayPauseAudio(
-    PlayPauseAudio event,
-    Emitter<BlocPlayerState> emit,
-  ) async {
+      PlayPauseAudio event,
+      Emitter<BlocPlayerState> emit,
+      ) async {
     if (state is PlayerLoaded) {
       final currentState = state as PlayerLoaded;
 
@@ -94,7 +94,7 @@ class PlayerBloc extends Bloc<PlayerEvent, BlocPlayerState> {
         if (currentState.playerState == PlayerState.stopped) {
           await audioPlayer.stop();
           await audioPlayer.setSource(
-            AssetSource(currentState.currentAudio.assetPath),
+            AssetSource(currentState.currentAudio.assetPath ?? ''),
           );
           await Future.delayed(Duration(milliseconds: 150));
         }
@@ -110,9 +110,9 @@ class PlayerBloc extends Bloc<PlayerEvent, BlocPlayerState> {
   }
 
   Future<void> _onNextAudio(
-    NextAudio event,
-    Emitter<BlocPlayerState> emit,
-  ) async {
+      NextAudio event,
+      Emitter<BlocPlayerState> emit,
+      ) async {
     if (state is PlayerLoaded) {
       final currentState = state as PlayerLoaded;
       int newIndex =
@@ -131,9 +131,9 @@ class PlayerBloc extends Bloc<PlayerEvent, BlocPlayerState> {
   }
 
   Future<void> _onAutoNextAudio(
-    AutoNextAudio event,
-    Emitter<BlocPlayerState> emit,
-  ) async {
+      AutoNextAudio event,
+      Emitter<BlocPlayerState> emit,
+      ) async {
     if (state is PlayerLoaded) {
       final currentState = state as PlayerLoaded;
       int newIndex =
@@ -153,9 +153,9 @@ class PlayerBloc extends Bloc<PlayerEvent, BlocPlayerState> {
   }
 
   Future<void> _onPreviousAudio(
-    PreviousAudio event,
-    Emitter<BlocPlayerState> emit,
-  ) async {
+      PreviousAudio event,
+      Emitter<BlocPlayerState> emit,
+      ) async {
     if (state is PlayerLoaded) {
       final currentState = state as PlayerLoaded;
       int newIndex = currentState.currentIndex - 1;
@@ -176,16 +176,16 @@ class PlayerBloc extends Bloc<PlayerEvent, BlocPlayerState> {
   }
 
   Future<void> _onSeekAudio(
-    SeekAudio event,
-    Emitter<BlocPlayerState> emit,
-  ) async {
+      SeekAudio event,
+      Emitter<BlocPlayerState> emit,
+      ) async {
     await audioPlayer.seek(event.position);
   }
 
   Future<void> _onChangeAudioIndex(
-    ChangeAudioIndex event,
-    Emitter<BlocPlayerState> emit,
-  ) async {
+      ChangeAudioIndex event,
+      Emitter<BlocPlayerState> emit,
+      ) async {
     if (state is PlayerLoaded) {
       final currentState = state as PlayerLoaded;
 
@@ -216,9 +216,9 @@ class PlayerBloc extends Bloc<PlayerEvent, BlocPlayerState> {
   }
 
   void _onUpdatePlayerState(
-    UpdatePlayerState event,
-    Emitter<BlocPlayerState> emit,
-  ) {
+      UpdatePlayerState event,
+      Emitter<BlocPlayerState> emit,
+      ) {
     if (state is PlayerLoaded) {
       final currentState = state as PlayerLoaded;
       emit(currentState.copyWith(playerState: event.playerState));
@@ -227,7 +227,7 @@ class PlayerBloc extends Bloc<PlayerEvent, BlocPlayerState> {
 
   Future<void> _loadAndPlay(int index, List<AudioItem> audioList) async {
     await audioPlayer.stop();
-    await audioPlayer.setSource(AssetSource(audioList[index].assetPath));
+    await audioPlayer.setSource(AssetSource(audioList[index].assetPath ?? ''));
     await Future.delayed(Duration(milliseconds: 100));
     await audioPlayer.resume();
   }

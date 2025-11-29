@@ -40,7 +40,7 @@ class _SwiperState extends State<Swiper> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(50),
                 child: Image.asset(
-                  widget.audioList[index].imagePath,
+                  widget.audioList[index].imagePath ?? 'assets/default.png',
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) {
                     return Container(
